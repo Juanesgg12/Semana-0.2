@@ -1,6 +1,7 @@
 package co.edu.cesde.pps.model;
 
 import co.edu.cesde.pps.util.ValidationUtils;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -29,19 +30,41 @@ import java.util.Objects;
  * - 1:N con CartItem (un producto puede estar en múltiples carritos)
  * - 1:N con OrderItem (un producto puede estar en múltiples órdenes)
  */
+@Entity
+@Table(name = "products")
 public class Product {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "product_id")
     private Long productId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id", nullable = false)
     private Category category;
+
+    @Column(name = "sku", nullable = false, unique = true, length = 50)
     private String sku;
+
+    @Column(name = "name", nullable = false, length = 255)
     private String name;
+
+    @Column(name = "description", columnDefinition = "TEXT")
     private String description;
+
+    @Column(name = "price", nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
+
+    @Column(name = "stock_qty", nullable = false)
     private Integer stockQty;
+
+    @Column(name = "is_active", nullable = false)
     private Boolean isActive;
+
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    // Constructor vacío (requerido para JPA futuro)
+    // Constructor vacío (requerido para JPA)
     public Product() {
     }
 
@@ -53,7 +76,6 @@ public class Product {
         this.price = price;
         this.stockQty = stockQty;
         this.isActive = true; // Por defecto activo
-        this.createdAt = LocalDateTime.now();
     }
 
     // Constructor completo (excepto ID y timestamp autogenerados)
@@ -66,7 +88,15 @@ public class Product {
         this.price = price;
         this.stockQty = stockQty;
         this.isActive = isActive != null ? isActive : true;
+    }
+
+    // Lifecycle callback para establecer createdAt
+    @PrePersist
+    protected void onCreate() {
         this.createdAt = LocalDateTime.now();
+        if (this.isActive == null) {
+            this.isActive = true;
+        }
     }
 
     // Getters y Setters
