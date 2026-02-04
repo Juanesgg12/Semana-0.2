@@ -2,6 +2,7 @@ package co.edu.cesde.pps.model;
 
 import co.edu.cesde.pps.util.CalculationUtils;
 import co.edu.cesde.pps.util.ValidationUtils;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -12,29 +13,30 @@ import java.util.Objects;
  * Entidad Order - Representa una compra finalizada (pedido/orden).
  *
  * Una orden se crea cuando el usuario completa el checkout.
- * El checkout REQUIERE que el usuario esté registrado (userId NOT NULL).
+ * El checkout REQUIERE que el usuario esté registrado (user NOT NULL).
  *
  * Campos:
  * - orderId: Identificador único de la orden (PK)
  * - orderNumber: Número de orden único (UNIQUE) - para tracking y referencia
- * - userId: Usuario que realizó la compra (FK a User) - NOT NULL
- * - orderStatusId: Estado actual de la orden (FK a OrderStatus)
- * - shippingAddressId: Dirección de envío (FK a Address)
- * - billingAddressId: Dirección de facturación (FK a Address)
+ * - user: Usuario que realizó la compra (N:1 con User) - NOT NULL
+ * - status: Estado actual de la orden (N:1 con OrderStatus)
+ * - shippingAddress: Dirección de envío (N:1 con Address)
+ * - billingAddress: Dirección de facturación (N:1 con Address)
  * - subtotal: Suma de precios de items antes de impuestos/envío (BigDecimal)
  * - tax: Impuestos aplicados (BigDecimal)
  * - shippingCost: Costo de envío (BigDecimal)
  * - total: Total final de la orden (subtotal + tax + shippingCost)
  * - createdAt: Fecha de creación de la orden
+ * - items: Lista de items de la orden (1:N con OrderItem)
  *
  * Consideraciones de diseño:
- * - userId es obligatorio: los invitados deben registrarse antes del checkout
+ * - user es obligatorio: los invitados deben registrarse antes del checkout
  * - Se guardan totales (subtotal, tax, shippingCost, total) para auditoría
  * - orderNumber único facilita búsqueda y tracking por parte del usuario
  * - Direcciones de envío y facturación pueden ser diferentes
  * - BigDecimal en todos los campos monetarios para precisión
  *
- * Relaciones (futuro - etapa02):
+ * Relaciones:
  * - N:1 con User (una orden pertenece a un usuario)
  * - N:1 con OrderStatus (estado actual)
  * - N:1 con Address (shipping_address_id)
@@ -42,59 +44,93 @@ import java.util.Objects;
  * - 1:N con OrderItem (items de la orden)
  * - 1:N con Payment (pagos asociados, puede haber reintentos)
  */
+@Entity
+@Table(name = "orders")
 public class Order {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "order_id")
     private Long orderId;
+
+    @Column(name = "order_number", nullable = false, unique = true, length = 50)
     private String orderNumber;
-    private Long userId; // NOT NULL - checkout requiere usuario registrado
-    private Long orderStatusId;
-    private Long shippingAddressId;
-    private Long billingAddressId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "order_status_id", nullable = false)
+    private OrderStatus status;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "shipping_address_id", nullable = false)
+    private Address shippingAddress;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "billing_address_id", nullable = false)
+    private Address billingAddress;
+
+    @Column(name = "subtotal", nullable = false, precision = 10, scale = 2)
     private BigDecimal subtotal;
+
+    @Column(name = "tax", nullable = false, precision = 10, scale = 2)
     private BigDecimal tax;
+
+    @Column(name = "shipping_cost", nullable = false, precision = 10, scale = 2)
     private BigDecimal shippingCost;
+
+    @Column(name = "total", nullable = false, precision = 10, scale = 2)
     private BigDecimal total;
+
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
     // Colección para relación 1:N con OrderItem
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items;
 
-    // Constructor vacío (requerido para JPA futuro)
+    // Constructor vacío (requerido para JPA)
     public Order() {
         this.items = new ArrayList<>();
     }
 
     // Constructor con campos obligatorios
-    public Order(String orderNumber, Long userId, Long orderStatusId,
-                 Long shippingAddressId, Long billingAddressId) {
+    public Order(String orderNumber, User user, OrderStatus status,
+                 Address shippingAddress, Address billingAddress) {
         this.orderNumber = orderNumber;
-        this.userId = userId;
-        this.orderStatusId = orderStatusId;
-        this.shippingAddressId = shippingAddressId;
-        this.billingAddressId = billingAddressId;
+        this.user = user;
+        this.status = status;
+        this.shippingAddress = shippingAddress;
+        this.billingAddress = billingAddress;
         this.subtotal = BigDecimal.ZERO;
         this.tax = BigDecimal.ZERO;
         this.shippingCost = BigDecimal.ZERO;
         this.total = BigDecimal.ZERO;
-        this.createdAt = LocalDateTime.now();
         this.items = new ArrayList<>();
     }
 
     // Constructor completo (excepto ID y timestamp autogenerado)
-    public Order(String orderNumber, Long userId, Long orderStatusId,
-                 Long shippingAddressId, Long billingAddressId,
+    public Order(String orderNumber, User user, OrderStatus status,
+                 Address shippingAddress, Address billingAddress,
                  BigDecimal subtotal, BigDecimal tax, BigDecimal shippingCost, BigDecimal total) {
         this.orderNumber = orderNumber;
-        this.userId = userId;
-        this.orderStatusId = orderStatusId;
-        this.shippingAddressId = shippingAddressId;
-        this.billingAddressId = billingAddressId;
+        this.user = user;
+        this.status = status;
+        this.shippingAddress = shippingAddress;
+        this.billingAddress = billingAddress;
         this.subtotal = subtotal != null ? subtotal : BigDecimal.ZERO;
         this.tax = tax != null ? tax : BigDecimal.ZERO;
         this.shippingCost = shippingCost != null ? shippingCost : BigDecimal.ZERO;
         this.total = total != null ? total : BigDecimal.ZERO;
-        this.createdAt = LocalDateTime.now();
         this.items = new ArrayList<>();
+    }
+
+    // Lifecycle callback
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
     }
 
     // Getters y Setters
@@ -115,36 +151,36 @@ public class Order {
         this.orderNumber = orderNumber;
     }
 
-    public Long getUserId() {
-        return userId;
+    public User getUser() {
+        return user;
     }
 
-    public void setUserId(Long userId) {
-        this.userId = userId;
+    public void setUser(User user) {
+        this.user = user;
     }
 
-    public Long getOrderStatusId() {
-        return orderStatusId;
+    public OrderStatus getStatus() {
+        return status;
     }
 
-    public void setOrderStatusId(Long orderStatusId) {
-        this.orderStatusId = orderStatusId;
+    public void setStatus(OrderStatus status) {
+        this.status = status;
     }
 
-    public Long getShippingAddressId() {
-        return shippingAddressId;
+    public Address getShippingAddress() {
+        return shippingAddress;
     }
 
-    public void setShippingAddressId(Long shippingAddressId) {
-        this.shippingAddressId = shippingAddressId;
+    public void setShippingAddress(Address shippingAddress) {
+        this.shippingAddress = shippingAddress;
     }
 
-    public Long getBillingAddressId() {
-        return billingAddressId;
+    public Address getBillingAddress() {
+        return billingAddress;
     }
 
-    public void setBillingAddressId(Long billingAddressId) {
-        this.billingAddressId = billingAddressId;
+    public void setBillingAddress(Address billingAddress) {
+        this.billingAddress = billingAddress;
     }
 
     public BigDecimal getSubtotal() {
@@ -226,14 +262,15 @@ public class Order {
         return "Order{" +
                 "orderId=" + orderId +
                 ", orderNumber='" + orderNumber + '\'' +
-                ", userId=" + userId +
-                ", orderStatusId=" + orderStatusId +
-                ", shippingAddressId=" + shippingAddressId +
-                ", billingAddressId=" + billingAddressId +
+                ", userId=" + (user != null ? user.getUserId() : null) +
+                ", orderStatusId=" + (status != null ? status.getOrderStatusId() : null) +
+                ", shippingAddressId=" + (shippingAddress != null ? shippingAddress.getAddressId() : null) +
+                ", billingAddressId=" + (billingAddress != null ? billingAddress.getAddressId() : null) +
                 ", subtotal=" + subtotal +
                 ", tax=" + tax +
                 ", shippingCost=" + shippingCost +
                 ", total=" + total +
+                ", itemsCount=" + (items != null ? items.size() : 0) +
                 ", createdAt=" + createdAt +
                 '}';
     }

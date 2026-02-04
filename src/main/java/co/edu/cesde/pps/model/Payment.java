@@ -2,6 +2,7 @@ package co.edu.cesde.pps.model;
 
 import co.edu.cesde.pps.enums.Currency;
 import co.edu.cesde.pps.util.ValidationUtils;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -18,16 +19,15 @@ import java.util.Objects;
  * - paymentStatus: Estado del pago (N:1 con PaymentStatus)
  * - amount: Monto del pago (BigDecimal para precisión)
  * - currency: Moneda del pago (USD, COP, EUR)
- * - providerReference: Referencia del proveedor de pagos (ej: ID de transacción de pasarela)
- * - paidAt: Fecha/hora en que se completó el pago exitosamente
+ * - transactionId: ID de transacción del proveedor de pagos
+ * - createdAt: Fecha/hora de creación del pago
  *
  * Consideraciones de diseño:
  * - Múltiples pagos por orden permiten manejar:
  *   * Reintentos de pago fallido
  *   * Pagos parciales
  *   * Reembolsos (amount negativo)
- * - providerReference crucial para conciliación con pasarelas de pago externas
- * - paidAt puede ser NULL si el pago aún no se ha completado (pending)
+ * - transactionId crucial para conciliación con pasarelas de pago externas
  * - Currency enum permite soportar múltiples monedas
  * - BigDecimal en amount para precisión monetaria
  *
@@ -36,22 +36,45 @@ import java.util.Objects;
  * - N:1 con PaymentMethod (muchos pagos usan un método)
  * - N:1 con PaymentStatus (muchos pagos tienen un estado)
  */
+@Entity
+@Table(name = "payments")
 public class Payment {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "payment_id")
     private Long paymentId;
-    private Order order;
-    private PaymentMethod paymentMethod;
-    private PaymentStatus paymentStatus;
-    private BigDecimal amount;
-    private Currency currency;
-    private String providerReference;
-    private LocalDateTime paidAt;
 
-    // Constructor vacío (requerido para JPA futuro)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "order_id", nullable = false)
+    private Order order;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "payment_method_id", nullable = false)
+    private PaymentMethod paymentMethod;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "payment_status_id", nullable = false)
+    private PaymentStatus paymentStatus;
+
+    @Column(name = "amount", nullable = false, precision = 10, scale = 2)
+    private BigDecimal amount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "currency", nullable = false, length = 3)
+    private Currency currency;
+
+    @Column(name = "transaction_id", length = 255)
+    private String transactionId;
+
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+
+    // Constructor vacío (requerido para JPA)
     public Payment() {
     }
 
-    // Constructor con campos obligatorios (paidAt NULL para pending)
+    // Constructor con campos obligatorios
     public Payment(Order order, PaymentMethod paymentMethod, PaymentStatus paymentStatus,
                    BigDecimal amount, Currency currency) {
         this.order = order;
@@ -59,19 +82,26 @@ public class Payment {
         this.paymentStatus = paymentStatus;
         this.amount = amount;
         this.currency = currency;
-        this.paidAt = null; // Se establece cuando el pago se completa
     }
 
-    // Constructor completo (excepto ID autogenerado)
+    // Constructor completo (excepto ID y createdAt autogenerados)
     public Payment(Order order, PaymentMethod paymentMethod, PaymentStatus paymentStatus,
-                   BigDecimal amount, Currency currency, String providerReference, LocalDateTime paidAt) {
+                   BigDecimal amount, Currency currency, String transactionId) {
         this.order = order;
         this.paymentMethod = paymentMethod;
         this.paymentStatus = paymentStatus;
         this.amount = amount;
         this.currency = currency;
-        this.providerReference = providerReference;
-        this.paidAt = paidAt;
+        this.transactionId = transactionId;
+    }
+
+    // Lifecycle callback
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        if (this.currency == null) {
+            this.currency = Currency.USD;
+        }
     }
 
     // Getters y Setters
@@ -126,26 +156,22 @@ public class Payment {
         this.currency = currency;
     }
 
-    public String getProviderReference() {
-        return providerReference;
+    public String getTransactionId() {
+        return transactionId;
     }
 
-    public void setProviderReference(String providerReference) {
-        this.providerReference = providerReference;
+    public void setTransactionId(String transactionId) {
+        this.transactionId = transactionId;
     }
 
-    public LocalDateTime getPaidAt() {
-        return paidAt;
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
     }
 
-    public void setPaidAt(LocalDateTime paidAt) {
-        this.paidAt = paidAt;
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
     }
 
-    // Método helper para verificar si el pago está completado
-    public boolean isPaid() {
-        return paidAt != null;
-    }
 
     // Método helper para verificar si es un reembolso
     public boolean isRefund() {
@@ -178,9 +204,8 @@ public class Payment {
                 ", paymentStatusId=" + (paymentStatus != null ? paymentStatus.getPaymentStatusId() : null) +
                 ", amount=" + amount +
                 ", currency=" + currency +
-                ", providerReference='" + providerReference + '\'' +
-                ", paidAt=" + paidAt +
-                ", isPaid=" + isPaid() +
+                ", transactionId='" + transactionId + '\'' +
+                ", createdAt=" + createdAt +
                 ", isRefund=" + isRefund() +
                 '}';
     }

@@ -35,16 +35,18 @@ public class OrderMapper {
         OrderDTO dto = new OrderDTO();
         dto.setOrderId(order.getOrderId());
         dto.setOrderNumber(order.getOrderNumber());
-        dto.setUserId(order.getUserId());
+        dto.setUserId(order.getUser() != null ? order.getUser().getUserId() : null);
 
-        // TODO: En etapa 06 con JPA, cargar user para obtener email y fullName
-        // Por ahora solo tenemos userId
+        // Cargar información del usuario
+        if (order.getUser() != null) {
+            dto.setUserEmail(order.getUser().getEmail());
+            dto.setUserFullName(order.getUser().getFirstName() + " " + order.getUser().getLastName());
+        }
 
-        // TODO: En etapa 06 con JPA, cargar orderStatus para obtener nombre
-        // Por ahora solo tenemos orderStatusId
-
-        // TODO: En etapa 06 con JPA, cargar addresses completas
-        // Por ahora solo tenemos addressIds
+        // Cargar información del estado
+        if (order.getStatus() != null) {
+            dto.setOrderStatusName(order.getStatus().getName());
+        }
 
         dto.setCreatedAt(order.getCreatedAt());
 
@@ -130,23 +132,18 @@ public class OrderMapper {
      * @param dto DTO a convertir
      * @return Order Entity o null si dto es null
      */
+    /**
+     * NOTA: Este método no debe ser usado para crear Order con JPA.
+     * Order requiere entidades completas (User, OrderStatus, Address).
+     * Usar el constructor de Order directamente en el servicio.
+     */
+    @Deprecated
     public Order toEntity(OrderDTO dto) {
-        if (dto == null) {
-            return null;
-        }
-
-        Order order = new Order();
-        order.setOrderId(dto.getOrderId());
-        order.setOrderNumber(dto.getOrderNumber());
-        order.setUserId(dto.getUserId());
-        // orderStatusId, shippingAddressId, billingAddressId se asignan en servicio
-        order.setSubtotal(dto.getSubtotal());
-        order.setTax(dto.getTax());
-        order.setShippingCost(dto.getShippingCost());
-        order.setTotal(dto.getTotal());
-        order.setCreatedAt(dto.getCreatedAt());
-
-        return order;
+        // Este método ya no es funcional con JPA
+        // Order debe crearse con entidades completas en OrderService
+        throw new UnsupportedOperationException(
+            "toEntity no soportado. Usar constructor de Order con entidades completas en OrderService"
+        );
     }
 
     /**

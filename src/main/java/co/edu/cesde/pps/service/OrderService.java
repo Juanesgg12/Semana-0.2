@@ -141,8 +141,12 @@ public class OrderService {
 
         // 5. Crear orden con número único
         String orderNumber = generateOrderNumber();
-        Order order = new Order(orderNumber, userId, 1L, // TODO: orderStatusId = PENDING
-            shippingAddressId, billingAddressId);
+        // TODO ETAPA 08: Obtener entidades User, OrderStatus, Address desde repositories
+        // Por ahora, Order requiere entidades completas pero el servicio aún no usa JPA
+        // Este código se actualizará en Etapa 08 cuando implementemos repositories
+        User user = userService.findUserEntityOrThrow(userId);
+        // TEMPORAL: usar entidades dummy para que compile
+        Order order = new Order(orderNumber, user, null, null, null); // TODO Etapa 08: cargar entidades desde repos
         order.setOrderId(generateNextId());
 
         // 6. Copiar items del carrito a la orden (congelar precios históricos)
@@ -235,9 +239,9 @@ public class OrderService {
     public List<OrderDTO> findOrdersByUser(Long userId) {
         userService.findUserEntityOrThrow(userId); // Validar que existe
 
-        // TODO Etapa 06: List<Order> orders = orderRepository.findByUserId(userId);
+        // TODO Etapa 08: List<Order> orders = orderRepository.findByUserId(userId);
         List<Order> userOrders = ordersInMemory.stream()
-                .filter(o -> o.getUserId().equals(userId))
+                .filter(o -> o.getUser() != null && o.getUser().getUserId().equals(userId))
                 .collect(Collectors.toList());
 
         return orderMapper.toDTOList(userOrders);
@@ -250,9 +254,9 @@ public class OrderService {
      * @return Lista de OrderDTO
      */
     public List<OrderDTO> findOrdersByStatus(Long statusId) {
-        // TODO Etapa 06: List<Order> orders = orderRepository.findByOrderStatusId(statusId);
+        // TODO Etapa 08: List<Order> orders = orderRepository.findByStatusId(statusId);
         List<Order> statusOrders = ordersInMemory.stream()
-                .filter(o -> o.getOrderStatusId().equals(statusId))
+                .filter(o -> o.getStatus() != null && o.getStatus().getOrderStatusId().equals(statusId))
                 .collect(Collectors.toList());
 
         return orderMapper.toDTOList(statusOrders);
