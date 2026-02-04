@@ -1,6 +1,7 @@
 package co.edu.cesde.pps.model;
 
 import co.edu.cesde.pps.enums.AddressType;
+import jakarta.persistence.*;
 import java.util.Objects;
 
 /**
@@ -25,20 +26,45 @@ import java.util.Objects;
  * - N:1 con User (muchas direcciones pertenecen a un usuario)
  * - 1:N con Order (como shipping_address_id o billing_address_id)
  */
+@Entity
+@Table(name = "addresses")
 public class Address {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "address_id")
     private Long addressId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
     private User user;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", nullable = false, length = 20)
     private AddressType type;
+
+    @Column(name = "line1", nullable = false, length = 255)
     private String line1;
+
+    @Column(name = "line2", length = 255)
     private String line2;
+
+    @Column(name = "city", nullable = false, length = 100)
     private String city;
+
+    @Column(name = "state", nullable = false, length = 100)
     private String state;
+
+    @Column(name = "country", nullable = false, length = 100)
     private String country;
+
+    @Column(name = "postal_code", nullable = false, length = 20)
     private String postalCode;
+
+    @Column(name = "is_default", nullable = false)
     private Boolean isDefault;
 
-    // Constructor vacío (requerido para JPA futuro)
+    // Constructor vacío (requerido para JPA)
     public Address() {
     }
 
@@ -67,6 +93,14 @@ public class Address {
         this.country = country;
         this.postalCode = postalCode;
         this.isDefault = isDefault != null ? isDefault : false;
+    }
+
+    // Lifecycle callback para establecer isDefault por defecto
+    @PrePersist
+    protected void onCreate() {
+        if (this.isDefault == null) {
+            this.isDefault = false;
+        }
     }
 
     // Getters y Setters

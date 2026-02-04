@@ -1,6 +1,7 @@
 package co.edu.cesde.pps.model;
 
 import co.edu.cesde.pps.enums.UserStatus;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,7 +20,7 @@ import java.util.Objects;
  * - firstName: Nombre del usuario
  * - lastName: Apellido del usuario
  * - phone: Teléfono de contacto
- * - status: Estado del usuario (ACTIVE, INACTIVE, BLOCKED)
+ * - status: Estado del usuario (ACTIVE, INACTIVE, SUSPENDED)
  * - createdAt: Fecha de creación de la cuenta
  * - addresses: Lista de direcciones del usuario (1:N con Address)
  * - sessions: Lista de sesiones del usuario (1:N con UserSession)
@@ -34,22 +35,46 @@ import java.util.Objects;
  * NOTA: Los métodos de gestión bidireccional (addAddress, removeAddress) fueron movidos
  * a la capa de servicio (UserService) en etapa 05 para mantener el modelo limpio.
  */
+@Entity
+@Table(name = "users")
 public class User {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "user_id")
     private Long userId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "role_id", nullable = false)
     private Role role;
+
+    @Column(name = "email", nullable = false, unique = true, length = 255)
     private String email;
+
+    @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
+
+    @Column(name = "first_name", nullable = false, length = 100)
     private String firstName;
+
+    @Column(name = "last_name", nullable = false, length = 100)
     private String lastName;
+
+    @Column(name = "phone", length = 20)
     private String phone;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
     private UserStatus status;
+
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
     // Colecciones para relaciones 1:N
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Address> addresses;
 
-    // Constructor vacío (requerido para JPA futuro)
+    // Constructor vacío (requerido para JPA)
     public User() {
         this.addresses = new ArrayList<>();
     }
@@ -62,7 +87,6 @@ public class User {
         this.firstName = firstName;
         this.lastName = lastName;
         this.status = UserStatus.ACTIVE; // Por defecto activo
-        this.createdAt = LocalDateTime.now();
         this.addresses = new ArrayList<>();
     }
 
@@ -76,8 +100,16 @@ public class User {
         this.lastName = lastName;
         this.phone = phone;
         this.status = status != null ? status : UserStatus.ACTIVE;
-        this.createdAt = LocalDateTime.now();
         this.addresses = new ArrayList<>();
+    }
+
+    // Lifecycle callback para establecer createdAt
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        if (this.status == null) {
+            this.status = UserStatus.ACTIVE;
+        }
     }
 
     // Getters y Setters
