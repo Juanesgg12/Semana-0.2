@@ -2,6 +2,7 @@ package co.edu.cesde.pps.model;
 
 import co.edu.cesde.pps.util.CalculationUtils;
 import co.edu.cesde.pps.util.ValidationUtils;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -32,16 +33,33 @@ import java.util.Objects;
  * - N:1 con Cart (muchos items pertenecen a un carrito)
  * - N:1 con Product (muchos items referencian a un producto)
  */
+@Entity
+@Table(name = "cart_items")
 public class CartItem {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "cart_item_id")
     private Long cartItemId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cart_id", nullable = false)
     private Cart cart;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id", nullable = false)
     private Product product;
+
+    @Column(name = "quantity", nullable = false)
     private Integer quantity;
+
+    @Column(name = "unit_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal unitPrice;
+
+    @Column(name = "added_at", updatable = false)
     private LocalDateTime addedAt;
 
-    // Constructor vacío (requerido para JPA futuro)
+    // Constructor vacío (requerido para JPA)
     public CartItem() {
     }
 
@@ -51,7 +69,6 @@ public class CartItem {
         this.product = product;
         this.quantity = quantity;
         this.unitPrice = unitPrice;
-        this.addedAt = LocalDateTime.now();
     }
 
     // Constructor completo (excepto ID y timestamp autogenerado)
@@ -61,6 +78,12 @@ public class CartItem {
         this.quantity = quantity;
         this.unitPrice = unitPrice;
         this.addedAt = addedAt != null ? addedAt : LocalDateTime.now();
+    }
+
+    // Lifecycle callback
+    @PrePersist
+    protected void onCreate() {
+        this.addedAt = LocalDateTime.now();
     }
 
     // Getters y Setters

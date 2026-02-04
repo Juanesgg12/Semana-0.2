@@ -1,5 +1,6 @@
 package co.edu.cesde.pps.model;
 
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
@@ -23,15 +24,29 @@ import java.util.Objects;
  * - N:1 con User (opcional, nullable - muchas sesiones pueden pertenecer a un usuario)
  * - 1:N con Cart (una sesión puede tener múltiples carritos en el tiempo)
  */
+@Entity
+@Table(name = "user_sessions")
 public class UserSession {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "session_id")
     private Long sessionId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
     private User user; // Nullable - NULL para invitados
+
+    @Column(name = "session_token", nullable = false, unique = true, length = 255)
     private String sessionToken;
+
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 
-    // Constructor vacío (requerido para JPA futuro)
+    // Constructor vacío (requerido para JPA)
     public UserSession() {
     }
 
@@ -39,7 +54,6 @@ public class UserSession {
     public UserSession(String sessionToken, LocalDateTime expiresAt) {
         this.user = null; // Invitado
         this.sessionToken = sessionToken;
-        this.createdAt = LocalDateTime.now();
         this.expiresAt = expiresAt;
     }
 
@@ -47,7 +61,6 @@ public class UserSession {
     public UserSession(User user, String sessionToken, LocalDateTime expiresAt) {
         this.user = user;
         this.sessionToken = sessionToken;
-        this.createdAt = LocalDateTime.now();
         this.expiresAt = expiresAt;
     }
 
@@ -57,6 +70,12 @@ public class UserSession {
         this.sessionToken = sessionToken;
         this.createdAt = createdAt != null ? createdAt : LocalDateTime.now();
         this.expiresAt = expiresAt;
+    }
+
+    // Lifecycle callback para establecer createdAt
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
     }
 
     // Getters y Setters
