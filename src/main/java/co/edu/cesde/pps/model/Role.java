@@ -1,5 +1,7 @@
 package co.edu.cesde.pps.model;
 
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
 import java.util.Objects;
 
 /**
@@ -11,17 +13,30 @@ import java.util.Objects;
  * - roleId: Identificador único del rol (PK)
  * - name: Nombre único del rol (UNIQUE)
  * - description: Descripción del rol y sus permisos
+ * - createdAt: Fecha de creación del rol
  *
- * Relaciones (futuro - etapa02):
+ * Relaciones:
  * - 1:N con User (un rol puede tener múltiples usuarios)
  */
+@Entity
+@Table(name = "roles")
 public class Role {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "role_id")
     private Long roleId;
+
+    @Column(name = "name", nullable = false, unique = true, length = 50)
     private String name;
+
+    @Column(name = "description", length = 255)
     private String description;
 
-    // Constructor vacío (requerido para JPA futuro)
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+
+    // Constructor vacío (requerido para JPA)
     public Role() {
     }
 
@@ -34,6 +49,12 @@ public class Role {
     public Role(String name, String description) {
         this.name = name;
         this.description = description;
+    }
+
+    // Lifecycle callback para establecer createdAt
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
     }
 
     // Getters y Setters
@@ -62,6 +83,14 @@ public class Role {
         this.description = description;
     }
 
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
     // equals y hashCode basados en ID
 
     @Override
@@ -85,6 +114,7 @@ public class Role {
                 "roleId=" + roleId +
                 ", name='" + name + '\'' +
                 ", description='" + description + '\'' +
+                ", createdAt=" + createdAt +
                 '}';
     }
 }

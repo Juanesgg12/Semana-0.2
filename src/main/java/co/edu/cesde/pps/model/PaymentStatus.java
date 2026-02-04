@@ -1,5 +1,6 @@
 package co.edu.cesde.pps.model;
 
+import jakarta.persistence.*;
 import java.util.Objects;
 
 /**
@@ -10,22 +11,39 @@ import java.util.Objects;
  * Campos:
  * - paymentStatusId: Identificador único del estado (PK)
  * - name: Nombre único del estado (UNIQUE)
+ * - description: Descripción del estado
  *
- * Relaciones (futuro - etapa02):
+ * Relaciones:
  * - 1:N con Payment (un estado puede aplicar a múltiples pagos)
  */
+@Entity
+@Table(name = "payment_statuses")
 public class PaymentStatus {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "payment_status_id")
     private Long paymentStatusId;
+
+    @Column(name = "name", nullable = false, unique = true, length = 50)
     private String name;
 
-    // Constructor vacío (requerido para JPA futuro)
+    @Column(name = "description", length = 255)
+    private String description;
+
+    // Constructor vacío (requerido para JPA)
     public PaymentStatus() {
     }
 
     // Constructor con campos obligatorios
     public PaymentStatus(String name) {
         this.name = name;
+    }
+
+    // Constructor completo
+    public PaymentStatus(String name, String description) {
+        this.name = name;
+        this.description = description;
     }
 
     // Getters y Setters
@@ -44,6 +62,14 @@ public class PaymentStatus {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     // equals y hashCode basados en ID
